@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forza-like 3D Driving Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; font-family: 'Segoe UI', system-ui, sans-serif; }
+    #app { width: 100vw; height: 100vh; }
+    #hud {
+      position: fixed; bottom: 24px; right: 24px;
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 16px;
+      padding: 16px 24px; color: #fff; text-align: right;
+      pointer-events: none; user-select: none;
+    }
+    #speed { font-size: 56px; font-weight: 800; font-style: italic; line-height: 1; }
+    #speed-unit { font-size: 14px; opacity: 0.7; letter-spacing: 2px; }
+    #gear { font-size: 24px; font-weight: 700; margin-top: 4px; color: #4fc3f7; }
+    #topbar {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 12px; pointer-events: auto; z-index: 5;
+    }
+    .mode-btn {
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.2); color: #fff;
+      padding: 10px 22px; border-radius: 999px; cursor: pointer;
+      font-size: 14px; font-weight: 600; transition: all 0.2s;
+    }
+    .mode-btn:hover { background: rgba(255,255,255,0.15); }
+    .mode-btn.active { background: #e10600; border-color: #e10600; }
+    #menu {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      background: linear-gradient(135deg, rgba(10,10,20,0.92), rgba(30,10,40,0.85));
+      backdrop-filter: blur(12px); z-index: 10; transition: opacity 0.5s;
+    }
+    #menu h1 {
+      font-size: 64px; font-weight: 900; font-style: italic; color: #fff;
+      text-shadow: 0 0 40px rgba(225,6,0,0.6); letter-spacing: -2px;
+    }
+    #menu h1 span { color: #e10600; }
+    #menu p { color: rgba(255,255,255,0.6); font-size: 18px; }
+    #menu .keys { display: flex; gap: 24px; margin-top: 12px; flex-wrap: wrap; justify-content: center; max-width: 700px; }
+    #menu .key { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+      padding: 10px 16px; border-radius: 10px; color: #fff; font-size: 14px; }
+    #menu .key b { color: #4fc3f7; }
+    #play-btn {
+      margin-top: 20px; background: #e10600; color: #fff; border: none;
+      padding: 18px 60px; font-size: 20px; font-weight: 800; font-style: italic;
+      border-radius: 12px; cursor: pointer; letter-spacing: 1px;
+      box-shadow: 0 8px 32px rgba(225,6,0,0.4); transition: transform 0.15s;
+    }
+    #play-btn:hover { transform: scale(1.05); }
+    #menu.hidden { opacity: 0; pointer-events: none; }
+    #challenge-info {
+      position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 12px;
+      padding: 12px 24px; color: #fff; text-align: center; display: none; z-index: 5;
+    }
+    #challenge-info .timer { font-size: 32px; font-weight: 800; color: #4fc3f7; }
+    #challenge-info .checkpoints { font-size: 14px; opacity: 0.8; margin-top: 4px; }
+    #loading {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: #0a0a14; color: #fff; font-size: 24px; z-index: 20; flex-direction: column; gap: 16px;
+    }
+    #loading .bar { width: 300px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+    #loading .fill { height: 100%; width: 40%; background: #e10600; border-radius: 2px; animation: load 1.2s infinite ease-in-out; }
+    @keyframes load { 0% { transform: translateX(-100%);} 100% { transform: translateX(350%);} }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="loading">
+    <div>Génération du monde...</div>
+    <div class="bar"><div class="fill"></div></div>
+  </div>
+
+  <div id="menu" class="hidden">
+    <h1>FORZA <span>LIKE</span></h1>
+    <p>Jeu de conduite 3D open world</p>
+    <div class="keys">
+      <div class="key"><b>Z / W</b> Accélérer</div>
+      <div class="key"><b>S</b> Frein / Marche arrière</div>
+      <div class="key"><b>A / D</b> ou <b>← →</b> Direction</div>
+      <div class="key"><b>Espace</b> Frein à main</div>
+      <div class="key"><b>C</b> Caméra</div>
+      <div class="key"><b>L</b> Phares</div>
+      <div class="key"><b>1</b> Conduite libre</div>
+      <div class="key"><b>2</b> Mode défi</div>
+    </div>
+    <button id="play-btn">JOUER</button>
+  </div>
+
+  <div id="topbar">
+    <button class="mode-btn active" id="btn-free">Conduite libre</button>
+    <button class="mode-btn" id="btn-challenge">Mode défi</button>
+  </div>
+
+  <div id="challenge-info">
+    <div class="timer" id="challenge-timer">00:00.000</div>
+    <div class="checkpoints" id="challenge-checkpoints">Checkpoints : 0/8</div>
+  </div>
+
+  <div id="hud">
+    <div id="speed">0</div>
+    <div id="speed-unit">KM/H</div>
+    <div id="gear">N</div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
